@@ -7,14 +7,48 @@
 <section class="home-hero" aria-labelledby="home-heading">
   <div class="home-hero__copy">
     <span class="home-kicker">MSU-IIT Clinic</span>
-    <h1 id="home-heading">Care, without the wait-room wait.</h1>
+
+<form method="post" action="{{ url_for('email_entry') }}">
+  <div class="mb-3">
+    <label for="email" class="form-label">Email address</label>
+    <div class="form-hint" id="email-hint">
+      Use your @msuiit.edu email address.
+    </div>
+
+    <input
+      id="email"
+      name="email"
+      type="email"
+      autocomplete="email"
+      pattern="[^@\s]+@msuiit\.edu"
+      placeholder="Enter emaail"
+      title="Use your @msuiit.edu email address."
+      required
+      class="form-control {% if errors and errors.email %}is-invalid{% endif %}"
+      value="{{ form.get('email', '') }}"
+      aria-describedby="email-hint{% if errors and errors.email %} email-error{% endif %}"
+    >
+
+    {% if errors and errors.email %}
+      <div id="email-error" class="invalid-feedback">
+        {{ errors.email }}
+      </div>
+    {% endif %}
+  </div>
+  <div class="mb-3">
+    <label for="password" class="form-label">Password</label>
+    <input id="password" type="password" autocomplete="new-password"
+          class="form-control" placeholder="Enter a password">
+  </div>
+  <button type="submit" class="btn btn-primary btn-lg home-cta">
+    Join the queue <span aria-hidden="true">&rarr;</span>
+  </button>
+</form>
+
     <p class="home-lead">
       Join the clinic queue from wherever you are on campus. Keep your place
       while you study, work, or take a break.
     </p>
-    <a href="{{ url_for('join_form') }}" class="btn btn-primary btn-lg home-cta">
-      Join the queue <span aria-hidden="true">&rarr;</span>
-    </a>
     <p class="home-reassurance">It only takes a minute. Your place updates live.</p>
   </div>
   <aside class="home-guide" aria-labelledby="home-guide-heading">

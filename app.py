@@ -5,8 +5,9 @@ from sqlalchemy.exc import IntegrityError
 from dotenv import load_dotenv
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
 from flask_migrate import Migrate
-
+import re
 from models import db, User, Service, Ticket
+from flask import request, flash, redirect, url_for
 
 load_dotenv()
 
@@ -58,13 +59,18 @@ def waiting_position_for_ticket(ticket):
 
 # --- ROUTES ---
 
-@app.route("/")
+@app.get("/")
 def index():
-    return render_template("index.html")
+    return render_template("index.html", form={}, errors={})
 
 @app.get("/join")
 def join_form():
-    return render_template("join.html", services=active_services(), form={})
+    email = request.args.get("email", "").strip().lower()
+    return render_template(
+        "join.html",
+        services=Service.query.all(),
+        form={"email": email}
+    )
 
 @app.get("/queue/<int:ticket_id>")
 def ticket(ticket_id):
@@ -81,6 +87,16 @@ def ticket(ticket_id):
     ready_time_str = ready_time.strftime("%I:%M %p")
 
     return render_template("ticket.html", ticket=t, service=t.service, ahead=ahead, position=position, est_wait=est_wait, ready_time=ready_time_str)
+
+@app.post("/email-entry")
+def email_entry():
+    email = request.form.get("email", "").strip().lower()
+
+    if not re.fullmatch(r"[^@\s]+@msuiit\.edu", email):
+        flash("Enter a valid @msuiit.edu email address.", "danger")
+        return redirect(url_for("index"))
+
+    return redirect(url_for("join_form", email=email))
 
 @app.post("/join")
 def join():
@@ -106,7 +122,7 @@ def join():
     service = db.session.get(Service, service_id)
     
     if not service or not service.active:
-        errors["service_id"] = "Choose a valid service."
+        errors["service_id"] = "Service unavailable."
     if not reason:
         errors["reason"] = "Enter a reason for your visit."
 
@@ -250,6 +266,19 @@ def delete_ticket(ticket_id):
 def services_list():
     services = db.session.scalars(db.select(Service).order_by(Service.service_name)).all()
     return render_template("services.html", services=services)
+
+@app.post("/staff/services/active")
+def update_service_status():
+    active_ids = set(request.form.getlist("active_service_ids", type=int))
+
+    services = db.session.scalars(db.select(Service)).all()
+
+    for service in services:
+        service.active = service.id in active_ids
+
+    db.session.commit()
+    flash("Service availability saved.", "success")
+    return redirect(url_for("staff_dashboard"))
 
 @app.post("/staff/services")
 def service_create():
