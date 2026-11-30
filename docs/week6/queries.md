@@ -25,3 +25,21 @@ To make sure the JOIN did not accidentally duplicate or drop rows:
 - Result: **3 rows**
 - Rows displayed on dashboard: **3 rows**
 - **Match?** Yes.
+
+
+## Checkpoint 4e: Check the Numbers by Hand
+
+A query that returns plausible numbers is not necessarily correct. To verify the reports, I used a small dataset that I could count manually.
+
+### Test Dataset
+I created five tickets today, served two tickets, and let one ticket leave the queue.
+
+### Expected vs. Actual Results
+
+| Query | Expected (by hand) | Actual | Match? |
+|---|---|---|---|
+| Daily summary, today | Joined: 5, Served: 2, Left: 1, Served: 40.0% | Joined: 5, Served: 2, Left: 1, Served: 40.0% | Yes |
+| Today by service | Consultation: 4, Dental Services: 1, Lab test: 0, Medical certificate: 0 | Consultation: 4, Dental Services: 1, Lab test: 0, Medical certificate: 0 | Yes |
+
+### Result
+I compared the Reports page with the expected numbers calculated by hand. The results **matched** the expected values.

@@ -15,13 +15,17 @@ WAITING_LIST = text("""
         t.priority_type,
         t.priority_reason,
         t.priority_confirmed,
-        t.created_at
+        t.created_at < now() - (
+            SELECT AVG(called_at - created_at)
+            FROM tickets
+            WHERE called_at IS NOT NULL
+        ) AS waiting_long
     FROM tickets AS t
     JOIN users AS u
         ON t.user_id = u.id
     JOIN services AS s
         ON t.service_id = s.id
-    WHERE t.status = 'waiting'
+    WHERE t.status IN ('waiting', 'called')
     ORDER BY t.created_at;
 """)
 
@@ -38,13 +42,18 @@ WAITING_LIST_BY_SERVICE = text("""
         t.priority_type,
         t.priority_reason,
         t.priority_confirmed,
+        t.created_at < now() - (
+            SELECT AVG(called_at - created_at)
+            FROM tickets
+            WHERE called_at IS NOT NULL
+        ) AS waiting_long,
         t.created_at
     FROM tickets AS t
     JOIN users AS u
         ON t.user_id = u.id
     JOIN services AS s
         ON t.service_id = s.id
-    WHERE t.status = 'waiting'
+    WHERE t.status IN ('waiting', 'called')
       AND t.service_id = :service_id
     ORDER BY t.created_at;
 """)
@@ -76,3 +85,48 @@ def queue_position(ticket_id):
     """Return (position, in_line) for a waiting ticket, or (None, None) if it is not waiting."""
     row = db.session.execute(POSITION, {"ticket_id": ticket_id}).first()
     return (row.position, row.in_line) if row else (None, None)
+
+DAILY_SUMMARY = text("""
+    WITH daily AS (
+        SELECT
+            (created_at AT TIME ZONE 'Asia/Manila')::date AS day,
+            COUNT(*) AS joined,
+            COUNT(*) FILTER (WHERE status = 'served') AS served,
+            COUNT(*) FILTER (WHERE status = 'no-show') AS no_show,
+            COUNT(*) FILTER (WHERE status = 'left') AS left_queue
+        FROM tickets
+        GROUP BY 1
+    )
+    SELECT
+        day,
+        joined,
+        served,
+        no_show,
+        left_queue,
+        ROUND(100.0 * served / joined, 1) AS served_pct
+    FROM daily
+    ORDER BY day DESC
+    LIMIT 7
+""")
+
+
+def daily_summary():
+    return db.session.execute(DAILY_SUMMARY).mappings().all()
+
+SERVICES_TODAY = text("""
+    SELECT
+        s.service_name,
+        COUNT(t.id) AS tickets,
+        AVG(t.called_at - t.created_at) AS avg_wait
+    FROM services s
+    LEFT JOIN tickets t
+        ON t.service_id = s.id
+        AND (t.created_at AT TIME ZONE 'Asia/Manila')::date
+            = (now() AT TIME ZONE 'Asia/Manila')::date
+    GROUP BY s.id, s.service_name
+    ORDER BY tickets DESC, s.service_name
+""")
+
+
+def services_today():
+    return db.session.execute(SERVICES_TODAY).mappings().all()

@@ -111,7 +111,10 @@
           <div class="service-count-row">
             <span>{{ service.service_name }}</span>
             <span class="badge text-bg-light">
-              {{ queue|selectattr('service_id', 'equalto', service.id)|list|length }}
+              {{ queue
+                |selectattr('service_id', 'equalto', service.id)
+                |selectattr('status', 'equalto', 'waiting')
+                |list|length }}
             </span>
           </div>
         {% endfor %}
@@ -170,6 +173,7 @@
                   <th scope="col">Service</th>
                   <th scope="col">Reason</th>
                   <th scope="col">Status</th>
+                  <th scope="col">Wait</th>
                   <th scope="col">Actions</th>
                 </tr>
               </thead>
@@ -214,7 +218,12 @@
                         {{ item.status }}
                       </span>
                     </td>
-
+                    <td>
+                      {% if item.waiting_long %}
+                        <span class="badge text-bg-warning">Waiting long</span>
+                      {% endif %}
+                    </td>
+                    
                     <td>
                       <div class="staff-row-actions d-flex gap-2 flex-wrap">
                         {% if item.priority_type == "P"

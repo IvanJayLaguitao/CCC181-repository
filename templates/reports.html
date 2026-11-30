@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-4">
+    <h1>Reports</h1>
+
+    <h2 class="h4 mt-4">Daily summary — last 7 days</h2>
+
+    {% if days %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <caption>Tickets created per day, grouped by Philippine date.</caption>
+                <thead>
+                    <tr>
+                        <th>Day</th>
+                        <th>Joined</th>
+                        <th>Served</th>
+                        <th>No-show</th>
+                        <th>Left</th>
+                        <th>Served %</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for day in days %}
+                    <tr>
+                        <td>{{ day.day }}</td>
+                        <td>{{ day.joined }}</td>
+                        <td>{{ day.served }}</td>
+                        <td>{{ day.no_show }}</td>
+                        <td>{{ day.left_queue }}</td>
+                        <td>{{ day.served_pct }}%</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p>No tickets have been recorded yet.</p>
+    {% endif %}
+
+    <h2 class="h4 mt-4">Today by service</h2>
+
+    {% if services %}
+        <div class="table-responsive">
+            <table class="table table-striped">
+                <caption>Ticket count and average wait time for each service today.</caption>
+                <thead>
+                    <tr>
+                        <th>Service</th>
+                        <th>Tickets</th>
+                        <th>Average wait</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for service in services %}
+                    <tr>
+                        <td>{{ service.service_name }}</td>
+                        <td>{{ service.tickets }}</td>
+                        <td>
+                            {% if service.avg_wait is not none %}
+                                {{ (service.avg_wait.total_seconds() // 60)|int }} min
+                            {% else %}
+                                —
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    {% else %}
+        <p>No services are available.</p>
+    {% endif %}
+</div>
+{% endblock %}

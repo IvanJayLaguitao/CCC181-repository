@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
 from flask_migrate import Migrate
 import re
+from queries import waiting_list, daily_summary, services_today
 from queries import queue_position
 from models import db, User, Service, Ticket
 from flask import request, flash, redirect, url_for
@@ -207,6 +208,14 @@ def staff_dashboard():
         selected=service_id,
         next_ticket=next_ticket,    
         current_ticket=current_ticket
+    )
+
+@app.get("/staff/reports")
+def staff_reports():
+    return render_template(
+        "reports.html",
+        days=daily_summary(),
+        services=services_today()
     )
 
 @app.post("/staff/tickets/<int:ticket_id>/<action>")
