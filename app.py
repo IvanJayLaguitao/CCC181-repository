@@ -8,15 +8,16 @@ from flask_migrate import Migrate
 import re
 from models import db, User, Service, Ticket
 from flask import request, flash, redirect, url_for
-
+from queries import waiting_list
 load_dotenv()
 
 app = Flask(__name__)
-app.secret_key = "dev-only-change-me"
 app.config["SQLALCHEMY_DATABASE_URI"] = os.environ["DATABASE_URL"]
+app.config["SQLALCHEMY_ECHO"] = True
+app.secret_key = "dev-only-change-me"
+
 db.init_app(app)
 migrate = Migrate(app, db)
-
 PH_TIME = timezone(timedelta(hours=8))
 
 @app.template_filter("local")
@@ -202,25 +203,19 @@ def update_reminder(ticket_id):
 @app.get("/staff")
 def staff_dashboard():
     service_id = request.args.get("service_id", type=int)
-    stmt = db.select(Ticket).where(Ticket.status.in_(["waiting", "called", "left", "no-show"]))
-    
-    if service_id is not None:
-        stmt = stmt.where(Ticket.service_id == service_id)
+    queue = waiting_list(service_id)
 
-    active_first = case(
-        (Ticket.status.in_(["waiting", "called"]), 0),
-        else_=1
+    next_ticket = next((t for t in queue if t["status"] == "waiting"), None)
+    current_ticket = next((t for t in queue if t["status"] == "called"), None)
+
+    return render_template(
+        "staff.html",
+        queue=queue,
+        services=all_services(),
+        selected=service_id,
+        next_ticket=next_ticket,    
+        current_ticket=current_ticket
     )
-
-    stmt = stmt.order_by(active_first, *queue_order_clause())
-    queue = db.session.scalars(stmt).all()
-    services = all_services()
-
-    next_ticket = next((t for t in queue if t.status == "waiting"), None)
-    current_ticket = next((t for t in queue if t.status == "called"), None)
-
-    return render_template("staff.html", queue=queue, services=services, selected=service_id, next_ticket=next_ticket, current_ticket=current_ticket)
-
 
 @app.post("/staff/tickets/<int:ticket_id>/<action>")
 def staff_action(ticket_id, action):
