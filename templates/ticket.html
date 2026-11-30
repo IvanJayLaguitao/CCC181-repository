@@ -23,19 +23,15 @@
           </span>
         </p>
         <p class="ticket-ahead" id="ticket-ahead">
-          {% if ticket.status == "waiting" and ahead == 0 %}
-            You're next!
+          {% if ticket.status == "waiting" and position == 1 %}
+            <strong>You're next!</strong>
           {% elif ticket.status == "waiting" %}
-            {{ ahead }} {{ "person" if ahead == 1 else "people" }} ahead of you 
-            <br>
-            <span class="text-muted fs-6">
-              Estimated wait: {{ est_wait }} mins <br> 
-              (Ready around {{ ready_time }})
-            </span>
+            You are number <strong>{{ position }}</strong> of {{ in_line }} in line.
           {% else %}
             Queue position is no longer available
           {% endif %}
         </p>
+
       </div>
 
       {% if ticket.status == "waiting" %}
@@ -108,20 +104,13 @@
         aheadMessage.textContent = "Queue position is no longer available";
         const ticketActions = document.getElementById("ticket-actions");
         if (ticketActions) ticketActions.hidden = true;
-      } else if (data.ahead === 0) {
-        aheadMessage.textContent = "You're next!";
-        if (reminderForm) reminderForm.style.display = "none"; // Hide form
+      } else if (data.position === 1) {
+        aheadMessage.innerHTML = "<strong>You're next!</strong>";
+        if (reminderForm) reminderForm.style.display = "none";
       } else {
-        aheadMessage.innerHTML = `
-        ${data.ahead} ${data.ahead === 1 ? "person" : "people"} ahead of you
-        <br>
-        <span class="text-mite fs-6"> Estimated wait: ${data.est_wait} mins <br> 
-          (Ready around ${data.ready_time})</span>
-        `;
-        if (reminderForm) reminderForm.style.display = "block"; // Show form if it was hidden
-
+        aheadMessage.innerHTML = `You are number <strong>${data.position}</strong> of ${data.in_line} in line.`;
+        if (reminderForm) reminderForm.style.display = "block";
       }
-
       
     } catch (err) {
       console.warn("Could not refresh status", err);

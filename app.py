@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from flask import Flask, abort, flash, redirect, render_template, request, url_for
 from flask_migrate import Migrate
 import re
+from queries import queue_position
 from models import db, User, Service, Ticket
 from flask import request, flash, redirect, url_for
 from queries import waiting_list
@@ -76,18 +77,15 @@ def join_form():
 @app.get("/queue/<int:ticket_id>")
 def ticket(ticket_id):
     t = db.get_or_404(Ticket, ticket_id)
-    position = waiting_position_for_ticket(t)
+    position, in_line = queue_position(t.id)
+    return render_template(
+        "ticket.html", 
+        ticket=t, 
+        service=t.service, 
+        position=position, 
+        in_line=in_line
+    )
 
-    if position is not None:
-        ahead = (position - 1)  
-    else: 
-        ahead = 0
-    est_wait = ahead * t.service.avg_minutes
-
-    ready_time = datetime.now() + timedelta(minutes=est_wait)
-    ready_time_str = ready_time.strftime("%I:%M %p")
-
-    return render_template("ticket.html", ticket=t, service=t.service, ahead=ahead, position=position, est_wait=est_wait, ready_time=ready_time_str)
 
 @app.post("/email-entry")
 def email_entry():
@@ -162,19 +160,13 @@ def join():
 @app.get("/queue/<int:ticket_id>/status.json")
 def ticket_status(ticket_id):
     t = db.get_or_404(Ticket, ticket_id)
-    position = waiting_position_for_ticket(t)
+    position, in_line = queue_position(t.id)
+    return {
+        "status": t.status, 
+        "position": position, 
+        "in_line": in_line
+    }
 
-    if position is None:
-        return {"status": t.status, "ahead": 0, "position": None, "est_wait": 0}
-    
-    ahead = position - 1
-    est_wait = ahead * t.service.avg_minutes
-
-    ready_time = datetime.now(PH_TIME) + timedelta(minutes=est_wait)
-    ready_time_str = ready_time.strftime("%I:%M %p")
-
-
-    return {"status": t.status, "ahead": ahead, "position": position, "est_wait": est_wait, "ready_time": ready_time_str}
 
 @app.post("/queue/<int:ticket_id>/leave")
 def leave_queue(ticket_id):
