@@ -12,6 +12,7 @@ from models import db, User, Service, Ticket
 from flask import request, flash, redirect, url_for
 from queries import waiting_list
 from queries import call_next as call_next_ticket
+from api import api
 
 load_dotenv()
 
@@ -22,6 +23,7 @@ app.secret_key = "dev-only-change-me"
 
 db.init_app(app)
 migrate = Migrate(app, db)
+app.register_blueprint(api)
 PH_TIME = timezone(timedelta(hours=8))
 
 @app.template_filter("local")
