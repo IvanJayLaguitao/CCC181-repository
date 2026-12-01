@@ -1,7 +1,7 @@
 from datetime import datetime
 
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, func, true
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, String, func, true, Index, text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 db = SQLAlchemy()
@@ -51,7 +51,7 @@ class Ticket(db.Model):
     remind_ahead: Mapped[int] = mapped_column(default=3, server_default="3")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     called_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"))
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="RESTRICT"), index=True)
     service_id: Mapped[int] = mapped_column(ForeignKey("services.id", ondelete="RESTRICT"))
     user: Mapped["User"] = relationship(back_populates="tickets")
     service: Mapped["Service"] = relationship(back_populates="tickets")
@@ -65,4 +65,11 @@ class Ticket(db.Model):
             "(priority_type = 'N' AND priority_reason IS NULL)",
             name="ck_tickets_priority_reason"
         ),
+        Index(
+            "ix_tickets_waiting",
+            "service_id",
+            "created_at",
+            postgresql_where=text("status = 'waiting'"),
+        ),
+        Index("ix_tickets_created_at", "created_at"),
     )
