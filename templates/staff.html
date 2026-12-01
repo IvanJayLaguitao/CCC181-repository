@@ -136,16 +136,13 @@
         </div>
 
         {% if next_ticket %}
-          <form method="post"
-                action="{{ url_for('staff_action', ticket_id=next_ticket.id, action='call') }}">
-            {% if selected %}
-              <input type="hidden" name="service_id" value="{{ selected }}">
-            {% endif %}
-            <button class="btn btn-primary staff-call-button"
+        <form method="POST" action="{{ url_for('call_next_route') }}">
+            <input type="hidden" name="service_id" value="{{ selected }}">
+            <button type="submit" class="btn btn-primary staff-call-button"
                     {% if current_ticket %}disabled title="Finish serving the current ticket first"{% endif %}>
-              Call next
+                Call Next
             </button>
-          </form>
+        </form>
         {% else %}
           <button class="btn btn-primary staff-call-button" disabled>Call next</button>
         {% endif %}

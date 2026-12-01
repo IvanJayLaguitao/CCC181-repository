@@ -1,6 +1,5 @@
 from sqlalchemy import text
-from models import db
-
+from models import db, Ticket
 
 WAITING_LIST = text("""
     SELECT
@@ -58,6 +57,38 @@ WAITING_LIST_BY_SERVICE = text("""
     ORDER BY t.created_at;
 """)
 
+def call_next(service_id):
+    """Call the earliest waiting ticket for the selected service."""
+    if service_id is None:
+        return None
+
+    try:
+        stmt = (
+            db.select(Ticket)
+            .where(
+                Ticket.service_id == service_id,
+                Ticket.status == "waiting",
+            )
+            .order_by(Ticket.created_at.asc(), Ticket.id.asc())
+            .limit(1)
+            .with_for_update(skip_locked=True)
+        )
+
+        ticket = db.session.scalars(stmt).first()
+
+        if ticket is None:
+            db.session.rollback()
+            return None
+
+        ticket.status = "called"
+        ticket.called_at = db.func.now()
+
+        db.session.commit()  # releases the row lock
+        return ticket
+
+    except Exception:
+        db.session.rollback()
+        raise
 
 def waiting_list(service_id=None):
     if service_id is None:

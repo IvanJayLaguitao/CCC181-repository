@@ -11,6 +11,8 @@ from queries import queue_position
 from models import db, User, Service, Ticket
 from flask import request, flash, redirect, url_for
 from queries import waiting_list
+from queries import call_next as call_next_ticket
+
 load_dotenv()
 
 app = Flask(__name__)
@@ -217,6 +219,26 @@ def staff_reports():
         days=daily_summary(),
         services=services_today()
     )
+
+@app.post("/staff/call-next")
+def call_next_route():
+    service_id = request.form.get("service_id", type=int)
+
+    if service_id is None:
+        flash("Select a service before calling the next ticket.", "warning")
+        return redirect(url_for("staff_dashboard"))
+
+    ticket = call_next_ticket(service_id)
+
+    if ticket is None:
+        flash("No waiting ticket is available for that service.", "info")
+    else:
+        flash(
+            f"Ticket {ticket.priority_type}-{ticket.ticket_number:03d} called.",
+            "success"
+        )
+
+    return redirect(url_for("staff_dashboard", service_id=service_id))
 
 @app.post("/staff/tickets/<int:ticket_id>/<action>")
 def staff_action(ticket_id, action):
