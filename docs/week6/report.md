@@ -8,7 +8,7 @@
 - **Student ID:** 2024-1026
 - **Section:** CS3A
 - **Date:** December 2, 2026
-- **Pull request:** 
+- **Pull request:** https://github.com/IvanJayLaguitao/CCC181-repository/pull/7
 
 ## Plan
 
