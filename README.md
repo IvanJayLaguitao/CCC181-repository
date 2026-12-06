@@ -142,3 +142,8 @@ do not use it in production.
 ## Requirements
 
 See [docs/requirements.md](docs/requirements.md) for the full list of functional and non-functional requirements.
+
+
+## API Documentation
+
+See [docs/api.md](docs/api.md) for the API endpoint list, request examples, and success and error responses.

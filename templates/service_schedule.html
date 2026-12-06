@@ -1,0 +1,268 @@
+
+{% extends "base.html" %}
+
+{% block title %}Set Standard Hours · KlinikaQ{% endblock %}
+
+{% block content %}
+
+<style>
+  .schedule-container {
+    max-width: 750px;
+    margin: 40px auto;
+    background: #fff;
+    border-radius: 14px;
+    padding: 28px 32px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.07);
+  }
+
+  .schedule-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 30px;
+  }
+
+  .schedule-header h2 {
+    font-size: 21px;
+    font-weight: 650;
+    margin-bottom: 8px;
+    color: #263449;
+  }
+
+  .schedule-header p {
+    color: #7b8491;
+    font-size: 14px;
+    margin: 0;
+  }
+
+  .schedule-row {
+    display: grid;
+    grid-template-columns: 125px 120px 1fr;
+    align-items: center;
+    gap: 15px;
+    padding: 10px 0;
+  }
+
+  .day-name {
+    font-weight: 600;
+    color: #344054;
+    font-size: 14px;
+  }
+
+  .schedule-toggle {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    color: #667085;
+    font-size: 14px;
+  }
+
+  .schedule-toggle .form-check {
+    margin: 0;
+    min-height: auto;
+  }
+
+  .schedule-toggle .form-check-input {
+    width: 2.3em;
+    height: 1.2em;
+    cursor: pointer;
+    margin: 0;
+  }
+
+  .schedule-toggle .form-check-input:checked {
+    background-color: #5145dc;
+    border-color: #5145dc;
+  }
+
+  .schedule-times {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .schedule-times input {
+    min-width: 0;
+    height: 40px;
+    border: 1px solid #dce1e8;
+    border-radius: 6px;
+    color: #344054;
+    font-size: 14px;
+  }
+
+  .schedule-times span {
+    color: #667085;
+    font-size: 13px;
+  }
+
+  .schedule-row.closed .schedule-times {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  .schedule-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 35px;
+  }
+
+  .btn-save-schedule {
+    background: #5145dc;
+    color: white;
+    border: none;
+    padding: 10px 22px;
+    border-radius: 6px;
+    font-weight: 600;
+  }
+
+  .btn-save-schedule:hover {
+    background: #4035bd;
+    color: white;
+  }
+
+  @media (max-width: 600px) {
+    .schedule-container {
+      padding: 22px 16px;
+      margin: 20px auto;
+    }
+
+    .schedule-row {
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      border-bottom: 1px solid #edf0f3;
+      padding: 15px 0;
+    }
+
+    .schedule-times {
+      grid-column: 1 / -1;
+    }
+
+    .schedule-times input {
+      flex: 1;
+      width: 50%;
+    }
+  }
+</style>
+
+<div class="schedule-container">
+
+  <div class="schedule-header">
+    <div>
+      <h2>Set Standard Hours</h2>
+      <p>
+        Configure the standard hours of operation for
+        {{ service.service_name }}.
+      </p>
+    </div>
+
+    <a href="{{ url_for('staff_dashboard') }}"
+       class="btn-close"
+       aria-label="Close"></a>
+  </div>
+
+  <form method="POST" id="schedule-form">
+
+    {% set days = [
+      "Sunday",
+      "Monday",
+      "Tuesday",
+      "Wednesday",
+      "Thursday",
+      "Friday",
+      "Saturday"
+    ] %}
+
+    {% for day_number in range(7) %}
+
+      {% set schedule = schedules.get((day_number + 6) % 7) %}
+
+      {% set is_open = schedule.is_available if schedule else true %}
+
+      <div class="schedule-row {% if not is_open %}closed{% endif %}"
+           data-day="{{ day_number }}">
+
+        <div class="day-name">
+          {{ days[day_number] }}
+        </div>
+
+        <div class="schedule-toggle">
+
+          <div class="form-check form-switch">
+            <input
+              class="form-check-input availability-toggle"
+              type="checkbox"
+              name="available_{{ (day_number + 6) % 7 }}"
+              id="available_{{ day_number }}"
+              {% if is_open %}checked{% endif %}
+            >
+          </div>
+
+          <label class="availability-label"
+                 for="available_{{ day_number }}">
+            {% if is_open %}Open{% else %}Closed{% endif %}
+          </label>
+
+        </div>
+
+        <div class="schedule-times">
+
+          <input
+            type="time"
+            class="form-control"
+            name="start_{{ (day_number + 6) % 7 }}"
+            value="{{ schedule.start_time.strftime('%H:%M') if schedule else '09:00' }}"
+          >
+
+          <span>to</span>
+
+          <input
+            type="time"
+            class="form-control"
+            name="end_{{ (day_number + 6) % 7 }}"
+            value="{{ schedule.end_time.strftime('%H:%M') if schedule else '17:00' }}"
+          >
+
+        </div>
+
+      </div>
+
+    {% endfor %}
+
+    <div class="schedule-footer">
+
+      <a href="{{ url_for('staff_dashboard') }}"
+         class="btn btn-outline-secondary">
+        Cancel
+      </a>
+
+      <button type="submit" class="btn-save-schedule">
+        Save Schedule
+      </button>
+
+    </div>
+
+  </form>
+</div>
+
+<script>
+  document.querySelectorAll(".schedule-row").forEach(row => {
+    const toggle = row.querySelector(".availability-toggle");
+    const label = row.querySelector(".availability-label");
+
+    function updateScheduleRow() {
+      if (toggle.checked) {
+        row.classList.remove("closed");
+        label.textContent = "Open";
+      } else {
+        row.classList.add("closed");
+        label.textContent = "Closed";
+      }
+    }
+
+    toggle.addEventListener("change", updateScheduleRow);
+
+    updateScheduleRow();
+  });
+</script>
+
+{% endblock %}

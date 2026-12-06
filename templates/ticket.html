@@ -23,20 +23,26 @@
           </span>
         </p>
         <p class="ticket-ahead" id="ticket-ahead">
-          {% if ticket.status == "waiting" and ahead == 0 %}
-            You're next!
+          {% if ticket.status == "waiting" and position == 1 %}
+            <strong>You're next!</strong>
           {% elif ticket.status == "waiting" %}
-            {{ ahead }} {{ "person" if ahead == 1 else "people" }} ahead of you 
-            <br>
-            <span class="text-muted fs-6">
-              Estimated wait: {{ est_wait }} mins <br> 
-              (Ready around {{ ready_time }})
-            </span>
+            You are number <strong>{{ position }}</strong> of {{ in_line }} in line.
           {% else %}
             Queue position is no longer available
           {% endif %}
         </p>
-      </div>
+
+        <div id="ticket-estimate" class="mt-3">
+          <p>
+            Estimated waiting time:
+            <strong id="estimated-wait">Calculating...</strong>
+          </p>
+          <p>
+            Estimated serving time:
+            <strong id="estimated-serving-time">Calculating...</strong>
+          </p>
+          </div>
+        </div>
 
       {% if ticket.status == "waiting" %}
         <div id="ticket-actions">
@@ -83,51 +89,78 @@
 <script>
   const statusUrl = JSON.parse(document.getElementById("ticket-status-url").textContent);
   
-  async function refreshStatus() {
-    try {
-      const res = await fetch(statusUrl + "?t=" + new Date().getTime(), { cache: "no-store" });
-      if (!res.ok) return;
-      
-      const data = await res.json();
-      const statusBadge = document.getElementById("ticket-status");
-      const aheadMessage = document.getElementById("ticket-ahead");
-      const reminderForm = document.querySelector(".ticket-reminder");
-      
-      if (!statusBadge || !aheadMessage) return;
+async function refreshStatus() {
+  try {
+    const res = await fetch(statusUrl + "?t=" + new Date().getTime(), {
+      cache: "no-store"
+    });
 
-      // Update badge
-      statusBadge.textContent = data.status;
-      statusBadge.className = "badge text-bg-" + (
-        data.status === "waiting" ? "warning" : 
-        data.status === "called" ? "info" : 
-        data.status === "served" ? "success" : "secondary"
-      );
+    if (!res.ok) return;
 
-      // Update message and form visibility
-      if (data.status !== "waiting") {
-        aheadMessage.textContent = "Queue position is no longer available";
-        const ticketActions = document.getElementById("ticket-actions");
-        if (ticketActions) ticketActions.hidden = true;
-      } else if (data.ahead === 0) {
-        aheadMessage.textContent = "You're next!";
-        if (reminderForm) reminderForm.style.display = "none"; // Hide form
-      } else {
-        aheadMessage.innerHTML = `
-        ${data.ahead} ${data.ahead === 1 ? "person" : "people"} ahead of you
-        <br>
-        <span class="text-mite fs-6"> Estimated wait: ${data.est_wait} mins <br> 
-          (Ready around ${data.ready_time})</span>
-        `;
-        if (reminderForm) reminderForm.style.display = "block"; // Show form if it was hidden
+    const data = await res.json();
 
+    const statusBadge = document.getElementById("ticket-status");
+    const aheadMessage = document.getElementById("ticket-ahead");
+    const reminderForm = document.querySelector(".ticket-reminder");
+
+    const estimatedWait = document.getElementById("estimated-wait");
+    const estimatedServingTime = document.getElementById("estimated-serving-time");
+    const estimatePanel = document.getElementById("ticket-estimate");
+
+    if (!statusBadge || !aheadMessage) return;
+
+    // Update badge
+    statusBadge.textContent = data.status;
+    statusBadge.className = "badge text-bg-" + (
+      data.status === "waiting" ? "warning" :
+      data.status === "called" ? "info" :
+      data.status === "served" ? "success" : "secondary"
+    );
+
+    // Update estimated waiting time
+    if (data.status === "waiting" && estimatePanel) {
+      estimatePanel.hidden = false;
+
+      if (estimatedWait) {
+        estimatedWait.textContent =
+          data.estimated_wait_minutes ?? "Calculating...";
+
+        if (data.estimated_wait_minutes !== null &&
+            data.estimated_wait_minutes !== undefined) {
+          estimatedWait.textContent += " minutes";
+        }
       }
 
-      
-    } catch (err) {
-      console.warn("Could not refresh status", err);
+      if (estimatedServingTime) {
+        estimatedServingTime.textContent =
+          data.estimated_serving_time ?? "Calculating...";
+      }
+    } else if (estimatePanel) {
+      estimatePanel.hidden = true;
     }
-  }
 
+    // Update queue position and form visibility
+    if (data.status !== "waiting") {
+      aheadMessage.textContent = "Queue position is no longer available";
+
+      const ticketActions = document.getElementById("ticket-actions");
+      if (ticketActions) ticketActions.hidden = true;
+
+    } else if (data.position === 1) {
+      aheadMessage.innerHTML = "<strong>You're next!</strong>";
+      if (reminderForm) reminderForm.style.display = "none";
+
+    } else {
+      aheadMessage.innerHTML =
+        `You are number <strong>${data.position}</strong> of ${data.in_line} in line.`;
+
+      if (reminderForm) reminderForm.style.display = "block";
+    }
+
+  } catch (err) {
+    console.warn("Could not refresh status", err);
+  }
+}
   refreshStatus();
   setInterval(refreshStatus, 5000); 
 </script>{% endblock %}

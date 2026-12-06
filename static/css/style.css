@@ -966,3 +966,33 @@ footer {
   .staff-queue-panel { padding: 0.85rem 0.75rem 0.4rem; }
   .staff-queue-table { min-width: 700px; }
 }
+
+/* Staff dashboard cards */
+.staff-panel,
+.staff-call-panel,
+.staff-queue-panel {
+    background: #FFFFFF;
+    border: 1.5px solid #455465;
+    border-radius: 20px;
+    box-shadow: none;
+}
+
+/* Now Serving */
+.now-serving {
+    border-top: 1.5px solid #B8C7D7;
+}
+
+/* Next in Line */
+.staff-call-panel {
+    border-left: 1.5px solid #B8C7D7;
+    background: #FFFFFF;
+}
+
+/* Card headings */
+.staff-call-panel h2 {
+    color: var(--navy);
+}
+
+.staff-call-panel .staff-panel-label {
+    color: var(--muted);
+}

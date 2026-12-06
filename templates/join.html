@@ -22,6 +22,8 @@
     {% endif %}
 
     <form method="post" action="{{ url_for('join') }}" novalidate id="join-form">
+        <input type="hidden" name="email" value="{{ form.get('email', '') }}">
+
       <div class="mb-3">
         <label for="name" class="form-label">Your name</label>
         <input id="name" name="name" type="text" autocomplete="name" required
@@ -33,18 +35,6 @@
         {% endif %}
       </div>
 
-      <div class="mb-3">
-        <label for="email" class="form-label">Email address</label>
-        <div class="form-hint" id="email-hint">Use your @msuiit.edu email address.</div>
-        <input id="email" name="email" type="email" autocomplete="email"
-               pattern="[^@\s]+@msuiit\.edu" title="Use your @msuiit.edu email address."
-               required class="form-control {% if errors and errors.email %}is-invalid{% endif %}"
-               value="{{ form.get('email', '') }}"
-               aria-describedby="email-hint{% if errors and errors.email %} email-error{% endif %}">
-        {% if errors and errors.email %}
-          <div id="email-error" class="invalid-feedback">{{ errors.email }}</div>
-        {% endif %}
-      </div>
       <div class="mb-3">
         <label for="service_id" class="form-label">Service</label>
           <div class="form-hint" id="service-hint">Choose the clinic service you need today.</div>
