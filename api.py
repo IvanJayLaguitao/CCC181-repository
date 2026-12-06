@@ -4,9 +4,12 @@ from werkzeug.exceptions import HTTPException
 
 from models import Service, Ticket, User, db
 from queries import (
-    queue_position, call_next as call_next_ticket,
-    daily_summary
+    queue_position,
+    call_next as call_next_ticket,
+    daily_summary,
+    estimate_wait
 )
+
 api = Blueprint("api", __name__, url_prefix="/api/v1")
 
 
@@ -48,7 +51,7 @@ def service_json(service):
 
 def ticket_json(ticket):
     position, in_line = queue_position(ticket.id)
-
+    estimated_minutes, estimated_time = estimate_wait(ticket)
     return {
         "id": ticket.id,
         "status": ticket.status,
@@ -59,6 +62,10 @@ def ticket_json(ticket):
         "created_at": ticket.created_at.isoformat(),
         "called_at": (
             ticket.called_at.isoformat() if ticket.called_at else None
+        ),
+        "estimated_wait_minutes": estimated_minutes,
+        "estimated_serving_time": (
+        estimated_time.isoformat() if estimated_time else None
         ),
     }
 

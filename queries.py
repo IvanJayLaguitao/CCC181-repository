@@ -1,5 +1,9 @@
 from sqlalchemy import text
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+import math
 from models import db, Ticket
+
 
 WAITING_LIST = text("""
     SELECT
@@ -139,6 +143,19 @@ DAILY_SUMMARY = text("""
     ORDER BY day DESC
 """)
 
+def estimate_wait(ticket):
+    position, in_line = queue_position(ticket.id)
+
+    if position is None:
+        return None, None
+
+    people_ahead = position - 1
+    estimated_minutes = people_ahead * ticket.service.avg_minutes
+
+    now = datetime.now(ZoneInfo("Asia/Manila"))
+    estimated_time = now + timedelta(minutes=estimated_minutes)
+
+    return estimated_minutes, estimated_time
 
 def daily_summary():
     return db.session.execute(DAILY_SUMMARY).mappings().all()
@@ -160,3 +177,54 @@ SERVICES_TODAY = text("""
 
 def services_today():
     return db.session.execute(SERVICES_TODAY).mappings().all()
+
+
+def estimate_wait(ticket):
+
+    if ticket.status != "waiting":
+        return None, None
+
+    position, in_line = queue_position(ticket.id)
+
+    if position is None:
+        return None, None
+
+    avg_minutes = ticket.service.avg_minutes
+
+    timezone = ZoneInfo("Asia/Manila")
+    now = datetime.now(timezone)
+
+    active_ticket = db.session.scalars(
+        db.select(Ticket)
+        .where(
+            Ticket.service_id == ticket.service_id,
+            Ticket.status == "called"
+        )
+        .order_by(Ticket.called_at.asc(), Ticket.id.asc())
+    ).first()
+
+    remaining_minutes = 0
+
+    if active_ticket and active_ticket.called_at:
+        called_time = active_ticket.called_at.astimezone(timezone)
+
+        elapsed_minutes = (
+            now - called_time
+        ).total_seconds() / 60
+
+        remaining_minutes = max(
+            0,
+            avg_minutes - elapsed_minutes
+        )
+
+    people_ahead = position - 1
+
+    estimated_minutes = math.ceil(
+        remaining_minutes + (people_ahead * avg_minutes)
+    )
+
+    estimated_serving_time = now + timedelta(
+        minutes=estimated_minutes
+    )
+
+    return estimated_minutes, estimated_serving_time

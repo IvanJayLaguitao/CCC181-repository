@@ -1,75 +1,220 @@
+
 {% extends "base.html" %}
 
+{% block title %}Reports · KlinikaQ{% endblock %}
+
 {% block content %}
-<div class="container py-4">
-    <h1>Reports</h1>
 
-    <h2 class="h4 mt-4">Daily summary — last 7 days</h2>
+<link rel="stylesheet"
+      href="{{ url_for('static', filename='css/reports.css') }}?v=2">
 
-    {% if days %}
-        <div class="table-responsive">
-            <table class="table table-striped">
-                <caption>Tickets created per day, grouped by Philippine date.</caption>
-                <thead>
-                    <tr>
-                        <th>Day</th>
-                        <th>Joined</th>
-                        <th>Served</th>
-                        <th>No-show</th>
-                        <th>Left</th>
-                        <th>Served %</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for day in days %}
-                    <tr>
-                        <td>{{ day.day }}</td>
-                        <td>{{ day.joined }}</td>
-                        <td>{{ day.served }}</td>
-                        <td>{{ day.no_show }}</td>
-                        <td>{{ day.left_queue }}</td>
-                        <td>{{ day.served_pct }}%</td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+{% set totals = namespace(joined=0, served=0, no_show=0, left=0) %}
+
+{% for day in days %}
+    {% set totals.joined = totals.joined + day.joined %}
+    {% set totals.served = totals.served + day.served %}
+    {% set totals.no_show = totals.no_show + day.no_show %}
+    {% set totals.left = totals.left + day.left_queue %}
+{% endfor %}
+
+<div class="reports-page">
+
+    <!-- Page header -->
+    <div class="reports-header">
+        <div>
+            <p>Clinic analytics</p>
+            <h1>Reports</h1>
         </div>
-    {% else %}
-        <p>No tickets have been recorded yet.</p>
-    {% endif %}
 
-    <h2 class="h4 mt-4">Today by service</h2>
-
-    {% if services %}
-        <div class="table-responsive">
-            <table class="table table-striped">
-                <caption>Ticket count and average wait time for each service today.</caption>
-                <thead>
-                    <tr>
-                        <th>Service</th>
-                        <th>Tickets</th>
-                        <th>Average wait</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    {% for service in services %}
-                    <tr>
-                        <td>{{ service.service_name }}</td>
-                        <td>{{ service.tickets }}</td>
-                        <td>
-                            {% if service.avg_wait is not none %}
-                                {{ (service.avg_wait.total_seconds() // 60)|int }} min
-                            {% else %}
-                                —
-                            {% endif %}
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
+        <div>
+            <span class="badge rounded-pill text-bg-light text-dark px-3 py-2">
+                Last 7 days
+            </span>
         </div>
-    {% else %}
-        <p>No services are available.</p>
-    {% endif %}
+    </div>
+
+    <!-- KPI cards -->
+    <section class="report-kpi-grid">
+
+        <div class="report-kpi">
+            <div class="report-kpi-icon">T</div>
+            <div class="report-kpi-label">Total joined</div>
+            <p class="report-kpi-value">{{ totals.joined }}</p>
+            <p class="report-kpi-description">Tickets registered</p>
+        </div>
+
+        <div class="report-kpi">
+            <div class="report-kpi-icon">✓</div>
+            <div class="report-kpi-label">Total served</div>
+            <p class="report-kpi-value">{{ totals.served }}</p>
+            <p class="report-kpi-description">Successfully completed</p>
+        </div>
+
+        <div class="report-kpi">
+            <div class="report-kpi-icon">!</div>
+            <div class="report-kpi-label">No-show</div>
+            <p class="report-kpi-value">{{ totals.no_show }}</p>
+            <p class="report-kpi-description">Patients who did not arrive</p>
+        </div>
+
+        <div class="report-kpi">
+            <div class="report-kpi-icon">↗</div>
+            <div class="report-kpi-label">Left queue</div>
+            <p class="report-kpi-value">{{ totals.left }}</p>
+            <p class="report-kpi-description">Patients who left the queue</p>
+        </div>
+
+    </section>
+
+    <!-- Daily summary -->
+    <section class="reports-section">
+
+        <div class="reports-section-heading">
+            <div>
+                <h2>Daily summary</h2>
+                <p>Ticket activity over the last 7 days.</p>
+            </div>
+        </div>
+
+        <div class="report-card">
+
+            <div class="report-card-header">
+                <h3>Daily ticket performance</h3>
+                <p>Grouped by Philippine date</p>
+            </div>
+
+            {% if days %}
+                <div class="table-responsive report-table-wrapper">
+                    <table class="table report-table">
+                        <thead>
+                            <tr>
+                                <th>Day</th>
+                                <th>Joined</th>
+                                <th>Served</th>
+                                <th>No-show</th>
+                                <th>Left</th>
+                                <th>Served %</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for day in days %}
+                            <tr>
+                                <td class="report-number">{{ day.day }}</td>
+                                <td>{{ day.joined }}</td>
+
+                                <td>
+                                    <span class="report-pill pill-served">
+                                        {{ day.served }}
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <span class="report-pill pill-no-show">
+                                        {{ day.no_show }}
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <span class="report-pill pill-left">
+                                        {{ day.left_queue }}
+                                    </span>
+                                </td>
+
+                                <td>
+                                    <strong>{{ day.served_pct }}%</strong>
+
+                            <div class="report-progress">
+                                <div class="report-progress-bar"
+                                    data-width="{{ [[day.served_pct|float, 0]|max, 100]|min }}">
+                                </div>
+                            </div>                                
+                            </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+            {% else %}
+                <div class="report-empty">
+                    <strong>No daily records yet</strong>
+                    Ticket activity will appear here once patients join the queue.
+                </div>
+            {% endif %}
+
+        </div>
+    </section>
+
+    <!-- Service report -->
+    <section class="reports-section">
+
+        <div class="reports-section-heading">
+            <div>
+                <h2>Today by service</h2>
+                <p>Compare ticket volume and average waiting time.</p>
+            </div>
+        </div>
+
+        <div class="report-card">
+
+            <div class="report-card-header">
+                <h3>Service performance</h3>
+                <p>Today's clinic activity</p>
+            </div>
+
+            {% if services %}
+                <div class="table-responsive report-table-wrapper">
+                    <table class="table report-table">
+                        <thead>
+                            <tr>
+                                <th>Service</th>
+                                <th>Tickets</th>
+                                <th>Average wait</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+                            {% for service in services %}
+                            <tr>
+                                <td class="report-number">
+                                    {{ service.service_name }}
+                                </td>
+
+                                <td>
+                                    <strong>{{ service.tickets }}</strong>
+                                </td>
+
+                                <td>
+                                    {% if service.avg_wait is not none %}
+                                        <span class="report-pill pill-served">
+                                            {{ (service.avg_wait.total_seconds() // 60)|int }} min
+                                        </span>
+                                    {% else %}
+                                        <span class="text-muted">No data</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+
+            {% else %}
+                <div class="report-empty">
+                    <strong>No services available</strong>
+                    Service statistics will appear here.
+                </div>
+            {% endif %}
+
+        </div>
+    </section>
+
 </div>
+<script>
+    document.querySelectorAll(".report-progress-bar").forEach(bar => {
+        const percentage = Number(bar.dataset.width) || 0;
+        bar.style.width = `${percentage}%`;
+    });
+</script>
 {% endblock %}

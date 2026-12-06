@@ -1,5 +1,5 @@
 import os
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timezone, timedelta, time
 from sqlalchemy import case, func
 from sqlalchemy.exc import IntegrityError
 from dotenv import load_dotenv
@@ -7,11 +7,11 @@ from flask import Flask, abort, flash, redirect, render_template, request, url_f
 from flask_migrate import Migrate
 import re
 from queries import waiting_list, daily_summary, services_today
-from queries import queue_position
-from models import db, User, Service, Ticket
+from queries import queue_position, estimate_wait
+from models import db, User, Service, Ticket, DailyTicketCounter, ServiceSchedule
 from flask import request, flash, redirect, url_for
-from queries import waiting_list
 from queries import call_next as call_next_ticket
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from api import api
 
 load_dotenv()
@@ -25,6 +25,126 @@ db.init_app(app)
 migrate = Migrate(app, db)
 app.register_blueprint(api)
 PH_TIME = timezone(timedelta(hours=8))
+
+def is_service_available(service):
+
+    if not service.active:
+        return False
+
+    now = datetime.now(PH_TIME)
+
+    today = now.weekday()
+    current_time = now.time().replace(tzinfo=None)
+
+    schedule = db.session.scalar(
+        db.select(ServiceSchedule).where(
+            ServiceSchedule.service_id == service.id,
+            ServiceSchedule.day_of_week == today,
+        )
+    )
+
+    has_schedules = db.session.scalar(
+        db.select(ServiceSchedule.id)
+        .where(ServiceSchedule.service_id == service.id)
+        .limit(1)
+    )
+
+    if not has_schedules:
+        return True
+
+    if not schedule or not schedule.is_available:
+        return False
+
+    return schedule.start_time <= current_time < schedule.end_time
+
+@app.get("/staff/services/<int:service_id>/schedule")
+def service_schedule(service_id):
+    service = db.get_or_404(Service, service_id)
+
+    schedules = {
+        schedule.day_of_week: schedule
+        for schedule in service.schedules
+    }
+
+    return render_template(
+        "service_schedule.html",
+        service=service,
+        schedules=schedules,
+    )
+
+
+@app.post("/staff/services/<int:service_id>/schedule")
+def update_service_schedule(service_id):
+    service = db.get_or_404(Service, service_id)
+
+    days = [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday",
+        "Sunday",
+    ]
+
+    for day_number, day_name in enumerate(days):
+        is_available = (
+            request.form.get(f"available_{day_number}") == "on"
+        )
+
+        start_value = request.form.get(f"start_{day_number}", "08:00")
+        end_value = request.form.get(f"end_{day_number}", "17:00")
+
+        try:
+            start_time = time.fromisoformat(start_value)
+            end_time = time.fromisoformat(end_value)
+        except ValueError:
+            flash(f"Invalid time for {day_name}.", "danger")
+            return redirect(
+                url_for("service_schedule", service_id=service.id)
+            )
+
+        if is_available and start_time >= end_time:
+            flash(
+                f"{day_name}: closing time must be later than opening time.",
+                "danger",
+            )
+            return redirect(
+                url_for("service_schedule", service_id=service.id)
+            )
+
+        schedule = db.session.scalar(
+            db.select(ServiceSchedule).where(
+                ServiceSchedule.service_id == service.id,
+                ServiceSchedule.day_of_week == day_number,
+            )
+        )
+
+        if schedule is None:
+            schedule = ServiceSchedule(
+                service_id=service.id,
+                day_of_week=day_number,
+                start_time=start_time,
+                end_time=end_time,
+                is_available=is_available,
+            )
+            db.session.add(schedule)
+        else:
+            schedule.start_time = start_time
+            schedule.end_time = end_time
+            schedule.is_available = is_available
+
+    db.session.commit()
+
+    flash(
+        f"Schedule for {service.service_name} updated.",
+        "success",
+    )
+
+    return redirect(
+        url_for("service_schedule", service_id=service.id)
+    )
+
 
 @app.template_filter("local")
 def local_time(value):
@@ -139,13 +259,36 @@ def join():
         user = User(name=name, email=email)
         db.session.add(user)
 
-    count_today = db.session.scalar(
-        db.select(func.count(Ticket.id)).where(
-            func.date(Ticket.created_at.op('AT TIME ZONE')('Asia/Manila')) ==
-            func.date(func.now().op('AT TIME ZONE')('Asia/Manila'))
+    # Get today's date using Philippine time.
+    today = datetime.now(PH_TIME).date()
+
+    # Find the highest existing ticket number for today.
+    max_today = db.session.scalar(
+        db.select(func.coalesce(func.max(Ticket.ticket_number), 0))
+        .where(
+            func.date(
+                Ticket.created_at.op("AT TIME ZONE")("Asia/Manila")
+            ) == today
         )
+    ) or 0
+
+    # Create or increment today's counter atomically.
+    counter_stmt = (
+        pg_insert(DailyTicketCounter)
+        .values(
+            queue_date=today,
+            last_number=max_today + 1
+        )
+        .on_conflict_do_update(
+            index_elements=[DailyTicketCounter.queue_date],
+            set_={
+                "last_number": DailyTicketCounter.last_number + 1
+            }
+        )
+        .returning(DailyTicketCounter.last_number)
     )
-    next_number = (count_today or 0) + 1
+
+    next_number = db.session.scalar(counter_stmt)
 
     ticket = Ticket(
         user=user,
@@ -162,14 +305,24 @@ def join():
     flash(f"You joined the queue. Your ticket is {ticket.priority_type}-{ticket.ticket_number:03d}.", "success")
     return redirect(url_for("ticket", ticket_id=ticket.id))
 
+
 @app.get("/queue/<int:ticket_id>/status.json")
 def ticket_status(ticket_id):
     t = db.get_or_404(Ticket, ticket_id)
+
     position, in_line = queue_position(t.id)
+
+    estimated_wait_minutes, estimated_serving_time = estimate_wait(t)
+
     return {
-        "status": t.status, 
-        "position": position, 
-        "in_line": in_line
+        "status": t.status,
+        "position": position,
+        "in_line": in_line,
+        "estimated_wait_minutes": estimated_wait_minutes,
+        "estimated_serving_time": (
+            estimated_serving_time.strftime("%I:%M %p")
+            if estimated_serving_time else None
+        )
     }
 
 
