@@ -1,0 +1,195 @@
+{
+  "info": {
+    "name": "KlinikaQ API Tests",
+    "description": "Postman collection created from the 11 request files supplied. Base URL: http://127.0.0.1:5000/api/v1. Some requests use fixed IDs and may need adjustment to match the current database.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Call Next Ticket - Service 1",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://127.0.0.1:5000/api/v1/services/1/call-next"
+      }
+    },
+    {
+      "name": "Get Service Queue - Service 1",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://127.0.0.1:5000/api/v1/services/1/queue"
+      }
+    },
+    {
+      "name": "Get Nonexistent Ticket - 999 (404 test)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://127.0.0.1:5000/api/v1/tickets/999"
+      }
+    },
+    {
+      "name": "Get Daily Report",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://127.0.0.1:5000/api/v1/reports/daily"
+      }
+    },
+    {
+      "name": "List Services",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://127.0.0.1:5000/api/v1/services"
+      }
+    },
+    {
+      "name": "Get Ticket - 3",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://127.0.0.1:5000/api/v1/tickets/3"
+      }
+    },
+    {
+      "name": "Get Ticket Position - 2",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://127.0.0.1:5000/api/v1/tickets/2/position"
+      }
+    },
+    {
+      "name": "Create Ticket",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Test\",\n  \"email\": \"test@example.com\",\n  \"service_id\": 1,\n  \"reason\": \"General Consultation\",\n  \"priority_type\": \"N\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "http://127.0.0.1:5000/api/v1/tickets"
+      }
+    },
+    {
+      "name": "Update Ticket 2 - Mark Called",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"status\": \"called\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "http://127.0.0.1:5000/api/v1/tickets/2"
+      }
+    },
+    {
+      "name": "Delete Ticket - 7",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "http://127.0.0.1:5000/api/v1/tickets/7"
+      }
+    },
+    {
+      "name": "List Waiting Tickets",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "http://127.0.0.1:5000/api/v1/tickets?status=waiting",
+          "host": [
+            "127.0.0.1"
+          ],
+          "port": "5000",
+          "path": [
+            "api",
+            "v1",
+            "tickets"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "waiting"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

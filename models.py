@@ -45,7 +45,7 @@ class Ticket(db.Model):
 
     priority_confirmed: Mapped[bool] = mapped_column(default=False, server_default="false")
 
-    ticket_number: Mapped[int] = mapped_column(default=1)    
+    ticket_number: Mapped[int] = mapped_column()    
     reason: Mapped[str] = mapped_column(String(255))
     status: Mapped[str] = mapped_column(String(20), default="waiting", server_default="waiting")
     remind_ahead: Mapped[int] = mapped_column(default=3, server_default="3")

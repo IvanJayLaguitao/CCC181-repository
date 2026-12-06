@@ -3,8 +3,10 @@ from sqlalchemy import func
 from werkzeug.exceptions import HTTPException
 
 from models import Service, Ticket, User, db
-from queries import queue_position, call_next as call_next_ticket
-
+from queries import (
+    queue_position, call_next as call_next_ticket,
+    daily_summary
+)
 api = Blueprint("api", __name__, url_prefix="/api/v1")
 
 
@@ -75,6 +77,23 @@ def validate_ticket(data):
     ):
         errors["email"] = "Enter a valid email address."
 
+    reason = data.get("reason")
+    if not isinstance(reason, str) or not reason.strip() or len(reason.strip()) > 255:
+        errors["reason"] = "Required"
+
+    priority_type = data.get("priority_type")
+    if priority_type not in ("N", "P"):
+        errors["priority_type"] = "Must be N or P."
+
+    priority_reason = data.get("priority_reason")
+
+    if priority_type == "P" and priority_reason not in (
+        "PWD", "Senior citizen", "Pregnant", "Others"
+    ):
+        errors["priority_reason"] = "Required for priority tickets."
+    elif priority_type == "N" and priority_reason is not None:
+        errors["priority_reason"] = "Must be omitted for normal tickets."
+
     service_id = data.get("service_id")
     if not isinstance(service_id, int) or isinstance(service_id, bool):
         errors["service_id"] = "Required integer."
@@ -108,12 +127,26 @@ def create_ticket():
             email=email,
         )
         db.session.add(user)
+    count_today = db.session.scalar(
+        db.select(func.count(Ticket.id)).where(
+            func.date(
+                Ticket.created_at.op("AT TIME ZONE")("Asia/Manila")
+            )
+            == func.date(
+                func.now().op("AT TIME ZONE")("Asia/Manila")
+            )
+        )
+    )
+
+    next_number = (count_today or 0) + 1
 
     ticket = Ticket(
         user=user,
         service_id=data["service_id"],
         reason=data["reason"].strip(),
-        priority_type=data["priority_type"]
+        priority_type=data["priority_type"],
+        priority_reason=data.get("priority_reason"),
+        ticket_number=next_number,
     )
 
     db.session.add(ticket)
@@ -171,12 +204,50 @@ def list_tickets():
         "offset": offset,
     }
 
+@api.get("/reports/daily")
+def get_daily_report():
+    rows = daily_summary()
+    return {
+        "daily_summary": [dict(row) for row in rows]
+    }
+
+@api.get("/services/<int:service_id>/queue")
+def get_service_queue(service_id):
+    service = db.get_or_404(Service, service_id)
+
+    tickets = db.session.scalars(
+        db.select(Ticket)
+        .where(
+            Ticket.service_id == service_id,
+            Ticket.status.in_(["waiting", "called"])
+        )
+        .order_by(Ticket.created_at, Ticket.id)
+    ).all()
+
+    return {
+        "service_id": service.id,
+        "service": service.service_name,
+        "queue": [ticket_json(ticket) for ticket in tickets],
+        "total": len(tickets)
+    }
 
 @api.get("/tickets/<int:ticket_id>")
 def get_ticket(ticket_id):
     ticket = db.get_or_404(Ticket, ticket_id)
     return ticket_json(ticket)
 
+@api.get("/tickets/<int:ticket_id>/position")
+def get_ticket_position(ticket_id):
+    ticket = db.get_or_404(Ticket, ticket_id)
+
+    position, in_line = queue_position(ticket.id)
+
+    return {
+        "ticket_id": ticket.id,
+        "status": ticket.status,
+        "position": position,
+        "in_line": in_line
+    }
 
 NEXT = {
     "waiting": {"called", "left"},

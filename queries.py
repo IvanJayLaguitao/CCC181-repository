@@ -137,7 +137,6 @@ DAILY_SUMMARY = text("""
         ROUND(100.0 * served / joined, 1) AS served_pct
     FROM daily
     ORDER BY day DESC
-    LIMIT 7
 """)
 
 
